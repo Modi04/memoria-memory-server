@@ -1,0 +1,30 @@
+# Database and memory data
+data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite*
+*.db-journal
+
+# Secrets
+.env
+.env.*
+secrets/
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Logs
+*.log
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
