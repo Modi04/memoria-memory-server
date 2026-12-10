@@ -1,0 +1,95 @@
+name: MEMORIA MCP Server Test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-mcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t memoria-mcp:test .
+
+      - name: Check Python dependencies
+        run: |
+          docker run --rm memoria-mcp:test python -m pip check
+
+      - name: Start MCP server
+        run: |
+          docker run -d \
+            --name memoria-test \
+            -p 127.0.0.1:8000:8000 \
+            memoria-mcp:test
+
+      - name: Wait for server startup
+        run: |
+          for i in $(seq 1 30); do
+            if curl -s --max-time 2 \
+              http://127.0.0.1:8000/mcp > /dev/null; then
+              echo "Server is responding"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Server startup failed"
+          exit 1
+
+      - name: Verify MCP connection and tools
+        run: |
+          docker exec -i memoria-test python - <<'PY'
+          import asyncio
+          from mcp import ClientSession
+          from mcp.client.streamable_http import streamablehttp_client
+
+          async def main():
+              async with streamablehttp_client(
+                  "http://127.0.0.1:8000/mcp"
+              ) as (read, write, _):
+                  async with ClientSession(read, write) as session:
+                      await session.initialize()
+                      print("MCP initialization: PASS")
+
+                      result = await session.list_tools()
+                      names = {tool.name for tool in result.tools}
+
+                      expected = {
+                          "save_person",
+                          "search_people",
+                          "save_interaction",
+                          "get_interactions",
+                          "update_person"
+                      }
+
+                      print("Registered tools:", sorted(names))
+                      assert names == expected, names
+                      print("Tool registration: PASS")
+
+                      result = await session.call_tool(
+                          "search_people",
+                          {"keyword": "", "limit": 10}
+                      )
+
+                      assert not result.isError, result
+                      print(result)
+                      print("Memory read test: PASS")
+
+          asyncio.run(main())
+          PY
+
+      - name: Show server logs
+        if: always()
+        run: docker logs memoria-test 2>&1 || true
+
+      - name: Clean up container
+        if: always()
+        run: docker rm -f memoria-test || true
