@@ -2,23 +2,28 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
-ENV MEMORIA_DB_PATH=/app/data/memoria.db
+ENV PIP_NO_CACHE_DIR=1
+ENV HOME=/tmp
+ENV MEMORIA_DB_PATH=/tmp/memoria/memoria.db
 
 WORKDIR /app
 
 COPY requirements.txt .
 
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -m pip check
 
-RUN groupadd --system memoria \
-    && useradd --system --gid memoria memoria \
-    && mkdir -p /app/data \
-    && chown -R memoria:memoria /app
+RUN groupadd --gid 10001 memoria \
+    && useradd --uid 10001 --gid 10001 \
+       --no-create-home --shell /usr/sbin/nologin memoria
 
-COPY --chown=memoria:memoria server.py .
+COPY server.py /app/server.py
 
-USER memoria
+RUN chmod 755 /app \
+    && chmod 644 /app/server.py
+
+USER 10001:10001
 
 EXPOSE 8000
 
-CMD ["python", "server.py"]
+CMD ["python", "-u", "/app/server.py"]
