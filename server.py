@@ -4,6 +4,7 @@ from pathlib import Path
 from datetime import date
 from contextlib import contextmanager
 from mcp.server.fastmcp import FastMCP
+from starlette.responses import JSONResponse
 
 # MEMORIA Memory Server v1.0.0
 # Synthetic data, single-user demonstration only.
@@ -410,6 +411,19 @@ def update_person(
         }
 
 
+@mcp.custom_route("/", methods=["GET"])
+@mcp.custom_route("/health", methods=["GET"])
+async def health_check(request):
+    return JSONResponse({"status": "ok"})
+
+
 if __name__ == "__main__":
+    print("MEMORIA Memory Server starting", flush=True)
+    print(f"Database path: {DB_PATH}", flush=True)
+
     initialize_database()
+
+    print("Database initialized successfully", flush=True)
+    print("Starting MCP on 0.0.0.0:8000/mcp", flush=True)
+
     mcp.run(transport="streamable-http")
